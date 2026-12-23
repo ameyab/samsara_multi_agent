@@ -5,7 +5,8 @@ A small terminal demo with one supervisor and two specialist agents:
 - `destination_research` answers questions about a destination, attractions, food, and local recommendations.
 - `itinerary_planner` makes a day-by-day trip plan.
 
-The supervisor chooses a specialist based on the user's request. Each specialist can call its
+The supervisor uses the conversation history within the current terminal session to choose a
+specialist and include relevant trip details in its request. Each specialist can call its
 `search_web` tool, which sends a query to Tavily and returns web results for the specialist to use.
 
 ## Run
@@ -26,14 +27,17 @@ and Project C is for itinerary planner traces. The project names default to `Pro
 `Project B`, and `Project C`; if your Braintrust projects have different names, set
 `BRAINTRUST_PROJECT_A_NAME`, `BRAINTRUST_PROJECT_B_NAME`, and `BRAINTRUST_PROJECT_C_NAME`
 to match. The `.env` file is excluded by `.gitignore`. The supervisor session is one trace in
-Project A, rooted at `Travel Agent`; each delegation is a child span that records the
-selected agent. Specialist traces remain independent in Projects B and C. All three loggers are
+Project A, rooted at `Travel Agent`. The root span accumulates user requests in its input
+and supervisor answers and delegation summaries in its output as the session runs. Each
+`supervisor_delegation` child span records the query sent to the specialist, the specialist's
+name in `delegated_to` metadata, and its final answer as the span output.
+Specialist traces remain independent in Projects B and C. All three loggers are
 initialized in the main process with separate `BraintrustState` instances and their own
 project-scoped keys. This uses a lower-level Braintrust SDK API; the SDK's global helpers and
 `wrap_openai` are not used for these traces. A generated `SessionId` metadata field is attached
 to the supervisor, specialist, LLM, and Tavily spans so traces from one interactive session can
-be correlated across all three projects. The supervisor's OpenAI calls are logged as `llm` spans;
-they record the selected tool name or a response marker without logging specialist results.
+be correlated across all three projects. Each `supervisor_llm_call` span records the selected
+tool names for a routing call or the synthesized answer for a final response.
 
 Then, from the repository root:
 
@@ -57,5 +61,5 @@ Type `quit` to exit. Set `OPENAI_MODEL` to use a different OpenAI model; the def
 
 The specialist files are intentionally self-contained for the demo. Each Tavily search result
 is returned to the calling specialist, and each specialist's final answer is returned to the
-supervisor. Project A records the user's request and the selected specialist name only. Projects
-B and C record their agent run, wrapped OpenAI calls, and Tavily search spans independently.
+supervisor. Projects B and C record their agent run, OpenAI calls, and Tavily search spans
+independently.
